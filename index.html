@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sideboard Grimoire</title>
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<style>
+  html,body{margin:0;background:#0f0e13;color:#ece7e0;font-family:-apple-system,BlateralSans,Segoe UI,Roboto,Arial,sans-serif}
+  *{box-sizing:border-box}
+  input,button,textarea,select{font-family:inherit}
+  #root{min-height:100vh}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="fatal" style="display:none;padding:24px;color:#e0635a;font-family:monospace;font-size:13px;white-space:pre-wrap"></div>
+<script>
+  window.addEventListener("error",function(e){
+    var f=document.getElementById("fatal");
+    if(f){f.style.display="block";f.textContent="Erro ao carregar o app:\n\n"+(e.message||e.error||e)+"\n\n"+((e.filename||"")+" linha "+(e.lineno||"?"));}
+  });
+</script>
+<script type="text/babel" data-presets="react">
+try {
+const { useState, useEffect } = React;
+if(!window.supabase||!window.supabase.createClient){throw new Error("A biblioteca Supabase não carregou (verifique sua conexão / bloqueadores).");}
+
+// ===== CONFIG =====
+const SUPA_URL = "https://uybcdsiiikxhsalhhcqn.supabase.co";
+const SUPA_KEY = "sb_publishable_Gk7X_Dma40M55V9W9rNO1Q_5hH2gBPT";
+const ADMIN_EMAIL = "rodolfozuin@gmail.com";
+const sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+
+// ===== THEME / MANA =====
+const MANA = {
+  W:{bg:"#f6f0d8",fg:"#6a5f33",br:"#d8cda0"}, U:{bg:"#3b82c4",fg:"#fff",br:"#2f6aa0"},
+  B:{bg:"#544c58",fg:"#e9e3ee",br:"#3f3844"}, R:{bg:"#d8483b",fg:"#fff",br:"#b13a2f"},
+  G:{bg:"#3a9d63",fg:"#fff",br:"#2e7d4f"}, C:{bg:"#c6bdac",fg:"#4a443a",br:"#a89e8a"},
+};
+const MANA_ORDER=["W","U","B","R","G","C"];
+const FORMATS={Pioneer:{accent:"#d4a843",glyph:"◈"},Modern:{accent:"#4bb6c4",glyph:"❖"},Standard:{accent:"#5fbf85",glyph:"✦"}};
+const T={panel:"#17161d",surface:"#221f29",surface2:"#2b2733",border:"#3a3543",borderSoft:"#322e3a",gold:"#c9a86a",goldSoft:"#8a7547",text:"#ece7e0",textSoft:"#a39daf",textDim:"#6f6979",green:"#5fbf85",greenBg:"#1c2e22",red:"#e0635a",redBg:"#321d1d",blue:"#7aa7d6"};
+const serif="Georgia,'Palatino Linotype',serif";
+
+function ManaGlyph({c,color,bg,px=12}){
+  let inner=null;
+  if(c==="W")inner=<>{Array.from({length:8}).map((_,i)=><rect key={i} x="11.2" y="1.4" width="1.6" height="4.2" rx="0.8" fill={color} transform={`rotate(${i*45} 12 12)`}/>)}<circle cx="12" cy="12" r="4.4" fill={color}/></>;
+  else if(c==="U")inner=<path d="M12 2.5C9 8 5.5 11 5.5 15a6.5 6.5 0 1 0 13 0C18.5 11 15 8 12 2.5Z" fill={color}/>;
+  else if(c==="B")inner=<><path d="M12 2.6c-4.8 0-8 3.4-8 7.5 0 2.5 1.2 3.8 2.1 5v2.3h1.9v-1.7h1.1v2.5h1.6v-2.5h1.1v1.7h1.9V15c.9-1.2 2.1-2.5 2.1-5 0-4.1-3.2-7.5-7.9-7.5Z" fill={color}/><circle cx="8.7" cy="10.3" r="1.9" fill={bg}/><circle cx="15.3" cy="10.3" r="1.9" fill={bg}/></>;
+  else if(c==="R")inner=<path d="M12 2c1.5 4 5.5 5.5 3.5 10.5 1.5-1 2-1 1.3 1a5.4 5.4 0 1 1-9.5.3C7 12.5 9 11.5 9 8.8c1 1.7 2 1.5 2.6.5C12.2 7.5 11 4.8 12 2Z" fill={color}/>;
+  else if(c==="G")inner=<g fill={color}><rect x="10.8" y="13" width="2.4" height="8" rx="0.6"/><circle cx="12" cy="7.5" r="5"/><circle cx="7.8" cy="11" r="3.3"/><circle cx="16.2" cy="11" r="3.3"/></g>;
+  else inner=<path d="M12 3l8 9-8 9-8-9Z" fill={color}/>;
+  return <svg viewBox="0 0 24 24" width={px} height={px} style={{display:"block"}}>{inner}</svg>;
+}
+function Pip({c,size=18}){const m=MANA[c];if(!m)return null;return <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:size,height:size,borderRadius:"50%",background:m.bg,border:`1px solid ${m.br}`,flexShrink:0}}><ManaGlyph c={c} color={m.fg} bg={m.bg} px={Math.round(size*0.66)}/></span>;}
+function Pips({colors,size}){if(!colors||!colors.length)return null;const sorted=[...colors].sort((a,b)=>MANA_ORDER.indexOf(a)-MANA_ORDER.indexOf(b));return <span style={{display:"inline-flex",gap:3}}>{sorted.map(c=><Pip key={c} c={c} size={size}/>)}</span>;}
+
+// ===== PARSE =====
+function parseList(text){return String(text||"").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)x?\s+(.+)$/i);return m?{qty:parseInt(m[1]),card:m[2].trim()}:null;}).filter(Boolean);}
+const serial=cards=>cards.map(c=>`${c.qty} ${c.card}`).join("\n");
+function parseDeckFile(text){
+  const lines=String(text||"").replace(/\r/g,"").split("\n");const main=[],side=[];let section="main";
+  const clean=n=>n.replace(/\s*\([A-Z0-9]{2,5}\)\s*\d+\s*$/i,"").replace(/\s*\([A-Z0-9]{2,5}\)\s*$/i,"").replace(/\s+\*[^*]*\*\s*$/i,"").trim();
+  for(const raw of lines){const line=raw.trim();
+    if(!line){if(main.length)section="side";continue;}
+    if(/^\/\/\s*sideboard/i.test(line)){section="side";continue;}
+    if(line.startsWith("//"))continue;
+    if(/^(sideboard|side|sb)\b/i.test(line)&&!/^\d/.test(line)){section="side";continue;}
+    if(/^(deck|main\s?deck|maindeck)\b/i.test(line)&&!/^\d/.test(line)){section="main";continue;}
+    const m=line.match(/^(\d+)x?\s+(.+)$/i);if(!m)continue;
+    (section==="main"?main:side).push(`${m[1]} ${clean(m[2])}`);}
+  return{main:main.join("\n"),side:side.join("\n")};
+}
+const LAND_COLORS={plains:"W",island:"U",swamp:"B",mountain:"R",forest:"G","sacred foundry":"WR","steam vents":"UR","blood crypt":"BR","watery grave":"UB","godless shrine":"WB","hallowed fountain":"WU","breeding pool":"UG","stomping ground":"RG","temple garden":"WG","overgrown tomb":"BG"};
+function guessColors(mainText){const set=new Set();parseList(mainText).forEach(c=>{const k=c.card.toLowerCase();if(LAND_COLORS[k])LAND_COLORS[k].split("").forEach(x=>set.add(x));});return[...set];}
+const nameFromFile=fn=>fn.replace(/\.[^.]+$/,"").replace(/^deck\s*[-–—]\s*/i,"").trim();
+const convPlan=arr=>(arr||[]).map(c=>{if(c.p!==undefined||c.d!==undefined)return{card:c.card,p:c.p||0,d:c.d||0};const q=c.qty||0,w=c.when||"both";return{card:c.card,p:w==="draw"?0:q,d:w==="play"?0:q};});
+
+// ===== EXAMPLE DECKS (admin pode publicar) =====
+const EXAMPLES={
+Modern:[
+["Broodscale",["R","G","C"],"4 Ancient Stirrings\n4 Basking Broodscale\n3 Blade of the Bloodchief\n2 Boseiju, Who Endures\n2 Cavern of Souls\n1 Commercial District\n4 Eldrazi Temple\n2 Emrakul, the Promised End\n2 Forest\n4 Glaring Fleshraker\n4 Grove of the Burnwillows\n1 Haywire Mite\n4 Kozilek's Command\n4 Malevolent Rumble\n1 Misty Rainforest\n1 Soul-Guide Lantern\n1 Springleaf Drum\n1 Stomping Ground\n4 Unholy Heat\n4 Urza's Saga\n2 Vexing Bauble\n1 Wooded Foothills\n4 Writhing Chrysalis\n\n2 Blasphemous Act\n1 Damping Sphere\n1 Emrakul, the Promised End\n1 Force of Vigor\n1 Gemstone Caverns\n1 Grafdigger's Cage\n2 Nature's Claim\n1 Pithing Needle\n2 Thief of Existence\n1 Torpor Orb\n1 Vexing Bauble\n1 Warping Wail"],
+["Living End",["W","U","R","G"],"1 Breeding Pool\n1 Colossal Skyturtle\n1 Commercial District\n4 Curator of Mysteries\n4 Endurance\n4 Force of Negation\n1 Forest\n4 Generous Ent\n1 Hallowed Fountain\n1 Hedge Maze\n1 Island\n4 Living End\n4 Misty Rainforest\n1 Oliphaunt\n1 Scalding Tarn\n4 Shardless Agent\n2 Sink into Stupor\n1 Steam Vents\n1 Stomping Ground\n4 Street Wraith\n1 Striped Riverwinder\n4 Subtlety\n1 Temple Garden\n1 Thundering Falls\n4 Violent Outburst\n4 Wistfulness\n\n1 Brotherhood's End\n3 Clarion Conqueror\n1 Deafening Silence\n2 Force of Vigor\n2 Inevitable Betrayal\n1 Ingot Chewer\n3 Mystical Dispute\n2 Teferi, Time Raveler"],
+],
+Standard:[
+["Mardu Discard",["W","B","R"],"4 Blood Crypt\n4 Bloodghast\n3 Carnage, Crimson Chaos\n3 Concealed Courtyard\n4 Cool but Rude\n2 Erode\n3 Godless Shrine\n4 Hardened Academic\n2 Inspiring Vantage\n2 Inti, Seneschal of the Sun\n4 Iron-Shield Elf\n4 Marauding Mako\n4 Moonshadow\n1 Mountain\n3 Practiced Offense\n2 Requiting Hex\n4 Sacred Foundry\n4 Starting Town\n1 Swamp\n2 Tersa Lightshatter\n\n2 Abrade\n2 Avatar's Wrath\n2 Duress\n2 Monument to Endurance\n1 Pyroclasm\n1 Shoot the Sheriff\n3 Strategic Betrayal\n2 Voice of Victory"],
+["Dimir Excruciator",["U","B"],"3 Bitter Triumph\n2 Cavern of Souls\n2 Day of Black Sun\n1 Deadly Cover-Up\n4 Deceit\n3 Doomsday Excruciator\n4 Duress\n2 Emeritus of Ideation\n4 Gloomlake Verge\n1 Harvester of Misery\n2 Hidden Lair\n4 Requiting Hex\n4 Restless Reef\n3 Stock Up\n1 Strategic Betrayal\n4 Superior Spider-Man\n9 Swamp\n1 Undercity Sewers\n4 Watery Grave\n2 Winternight Stories\n\n2 Disdainful Stroke\n1 Doomsday Excruciator\n1 Emeritus of Ideation\n2 Flashfreeze\n1 Ghost Vacuum\n1 Harvester of Misery\n1 Negate\n3 Qarsi Revenant\n2 Quantum Riddler\n1 Strategic Betrayal"],
+["Lifegain",["W","B"],"4 Amalia Benavides Aguirre\n1 Aunt May\n2 Bleachbone Verge\n4 Case of the Uneaten Feast\n3 Concealed Courtyard\n3 Deep-Cavern Bat\n3 Erode\n2 Essence Channeler\n4 Godless Shrine\n3 Haliya, Guided by Light\n4 Hinterland Sanctifier\n4 Lunar Convocation\n3 Moseo, Vein's New Dean\n2 Multiversal Passage\n3 Plains\n1 Raise the Past\n3 Shattered Sanctum\n2 Starscape Cleric\n3 Starting Town\n1 Strategic Betrayal\n2 Swamp\n2 Voice of Victory\n1 Zoraline, Cosmos Caller\n\n2 Ancient Vendetta\n1 Decorum Dissertation\n1 Duress\n4 Leyline of the Void\n2 Requiting Hex\n2 Seam Rip\n2 Starscape Cleric\n1 Strategic Betrayal"],
+["Azorius Momo",["W","U"],"2 Abandoned Air Temple\n4 Daydream\n4 Floodfarm Verge\n4 Hallowed Fountain\n4 Momo, Friendly Flier\n2 Monica Rambeau\n4 Multiversal Passage\n1 Nurturing Pixie\n5 Plains\n4 Practiced Offense\n4 Quantum Riddler\n4 Sage of the Skies\n2 Seam Rip\n4 Springleaf Drum\n4 Starfield Shepherd\n2 Starting Town\n4 Steamcore Scholar\n2 We Say Thee Nay!\n\n2 Authority of the Consuls\n2 Disdainful Stroke\n2 Erode\n2 Flashfreeze\n2 Morningtide's Light\n3 Rest in Peace\n2 Spider-Sense"],
+["Mono-Green Landfall",["G"],"3 Ba Sing Se\n1 Demolition Field\n4 Earthbender Ascension\n4 Escape Tunnel\n4 Esper Origins\n4 Fabled Passage\n14 Forest\n4 Icetill Explorer\n2 Keen-Eyed Curator\n4 Llanowar Elves\n1 Lumbering Worldwagon\n1 Meltstrider's Resolve\n3 Mightform Harmonizer\n4 Sapling Nursery\n4 Sazh's Chocobo\n2 Shared Roots\n1 Surrak, Elusive Hunter\n\n1 Keen-Eyed Curator\n1 Leatherhead, Swamp Stalker\n2 Meltstrider's Resolve\n4 Mossborn Hydra\n2 Surrak, Elusive Hunter\n3 Torpor Orb\n2 Warg Tactics"],
+["Izzet Spellementals",["U","R"],"4 Burst Lightning\n4 Eddymurk Crab\n2 Get Out\n4 Hearth Elemental\n8 Island\n1 Multiversal Passage\n4 Opt\n3 Prismari Charm\n4 Riverpyre Verge\n4 Sleight of Hand\n2 Spell Pierce\n1 Spell Snare\n4 Spirebluff Canal\n4 Steam Vents\n4 Sunderflock\n4 Traumatic Critique\n3 Winternight Stories\n\n1 Annul\n2 Broadside Barrage\n4 Colorstorm Stallion\n1 Get Out\n1 Hydro-Man, Fluid Felon\n1 Impractical Joke\n2 Soul-Guide Lantern\n1 Spell Pierce\n1 Spell Snare\n1 The Legend of Kuruk"],
+["Bant Airbending Combo",["W","U","G"],"4 Aang, Swift Savior\n2 Aang, at the Crossroads\n4 Appa, Steadfast Guardian\n4 Bramble Familiar\n4 Breeding Pool\n2 Cavern of Souls\n4 Doc Aurlock, Grizzled Genius\n2 Floodfarm Verge\n2 Formidable Speaker\n4 Great Divide Guide\n4 Hallowed Fountain\n4 Hushwood Verge\n1 Imodane's Recruiter\n4 Interdimensional Web Watch\n4 Llanowar Elves\n4 Michelangelo's Technique\n4 Starting Town\n4 Temple Garden\n\n2 Airbender Ascension\n1 Bovine Intervention\n2 Get Lost\n3 Leatherhead, Swamp Stalker\n4 Seam Rip\n3 Surrak, Elusive Hunter"],
+["Dimir Midrange",["U","B"],"2 Bitter Triumph\n4 Dream Beavers\n4 Enduring Curiosity\n4 Floodpits Drowner\n4 Gloomlake Verge\n3 Hidden Lair\n5 Island\n4 Kaito, Bane of Nightmares\n4 Requiting Hex\n2 Restless Reef\n2 Shoot the Sheriff\n2 Soulstone Sanctuary\n1 Spell Pierce\n1 Spell Snare\n4 Spyglass Siren\n3 Swamp\n2 The Wondrous Wasp\n2 Tishana's Tidebinder\n1 Wan Shi Tong, Librarian\n4 Watery Grave\n2 We Say Thee Nay!\n\n1 Annul\n1 Disdainful Stroke\n4 Duress\n2 Flashfreeze\n2 Raven Eagle\n2 Strategic Betrayal\n1 The Ooze\n1 Wail of War\n1 Wan Shi Tong, Librarian"],
+["4c Control",["W","U","B","R"],"1 Abrade\n1 Avengers Disassembled\n2 Blood Crypt\n3 Consult the Star Charts\n3 Deadly Cover-Up\n1 Fire Magic\n1 Firebending Lesson\n1 Flashback\n1 Gloomlake Verge\n4 Great Hall of the Biblioplex\n3 Inevitable Defeat\n1 Island\n4 Jeskai Revelation\n1 Mistrise Village\n1 Mountain\n1 Multiversal Passage\n3 Riverpyre Verge\n2 Sacred Foundry\n1 Sear\n3 Shattered Sanctum\n1 Spell Snare\n2 Starting Town\n1 Steam Vents\n4 Stock Up\n1 Stormcarved Coast\n2 Strategic Betrayal\n1 Swamp\n4 Tablet of Discovery\n2 Thor, God of Thunder\n1 Thundering Falls\n1 Together as One\n2 Watery Grave\n\n1 Ancient Vendetta\n1 Avengers Disassembled\n1 Disdainful Stroke\n3 Duress\n2 Emeritus of Ideation\n1 Erode\n1 Fire Magic\n3 Flashfreeze\n1 Negate\n1 Outrageous Robbery"],
+["5c Elementals",["W","U","B","R","G"],"4 Ashling, Rekindled\n3 Bounce Off\n2 Breeding Pool\n2 Broadside Barrage\n4 Burst Lightning\n4 Cavern of Souls\n1 Cori Mountain Monastery\n3 Deceit\n3 Flamebraider\n2 Ill-Timed Explosion\n2 Island\n1 Pit of Offerings\n3 Roaming Throne\n4 Secluded Courtyard\n2 Spirebluff Canal\n4 Starting Town\n4 Steam Vents\n2 Sunderflock\n1 Thundering Falls\n4 Vibrance\n1 Winternight Stories\n4 Wistfulness\n\n2 Beza, the Bounding Spring\n2 Broadside Barrage\n2 Disdainful Stroke\n1 Emeritus of Ideation\n1 Ill-Timed Explosion\n1 Pit of Offerings\n1 Sear\n2 Soul-Guide Lantern\n2 Spell Pierce\n1 Ygra, Eater of All"],
+["Boros Dragons",["W","R"],"4 Burst Lightning\n3 Cavern of Souls\n2 Dragonhawk, Fate's Tempest\n4 Inspiring Vantage\n3 Lightning Helix\n2 Maelstrom of the Spirit Dragon\n2 Magda, the Hoardmaster\n4 Magmatic Hellkite\n4 Momo, Friendly Flier\n3 Mountain\n2 Multiversal Passage\n4 Nova Hellkite\n1 Plains\n4 Sacred Foundry\n4 Sarkhan, Dragon Ascendant\n3 Smaug the Magnificent\n1 Spectacular Tactics\n4 Sunbillow Verge\n1 Sundown Pass\n1 Twinmaw Stormbrood\n4 Voice of Victory\n\n1 Clarion Conqueror\n2 Doorkeeper Thrull\n2 Exorcise\n1 Get Lost\n3 Rest in Peace\n2 Split Up\n2 Sunspine Lynx\n2 The Legend of Roku"],
+["Dimir Midrange (Guedes)",["U","B"],"2 Bitter Triumph\n4 Dream Beavers\n4 Enduring Curiosity\n4 Floodpits Drowner\n4 Gloomlake Verge\n3 Hidden Lair\n5 Island\n4 Kaito, Bane of Nightmares\n1 Nowhere to Run\n3 Requiting Hex\n2 Restless Reef\n2 Shoot the Sheriff\n2 Soulstone Sanctuary\n1 Spell Pierce\n1 Spell Snare\n4 Spyglass Siren\n3 Swamp\n2 The Wondrous Wasp\n2 Tishana's Tidebinder\n1 Wan Shi Tong, Librarian\n4 Watery Grave\n2 We Say Thee Nay!\n\n1 Aetherize\n2 Annul\n1 Day of Black Sun\n1 Disdainful Stroke\n4 Duress\n1 Flashfreeze\n1 Nowhere to Run\n1 Raven Eagle\n2 Strategic Betrayal\n1 The Ooze"],
+],
+Pioneer:[],
+};
+
+// ===== STYLES =====
+const st={
+  wrap:{minHeight:"100vh",width:"100%",display:"flex",justifyContent:"center",padding:16},
+  panel:{background:T.panel,borderRadius:16,border:`1px solid ${T.border}`,padding:"1.25rem 1.4rem",minHeight:420,maxWidth:720,width:"100%",alignSelf:"flex-start",boxShadow:`0 0 0 1px ${T.goldSoft}22`},
+  title:{fontFamily:serif,fontWeight:600,letterSpacing:.3},
+  btn:{background:T.surface2,border:`1px solid ${T.border}`,borderRadius:8,padding:"7px 16px",cursor:"pointer",fontSize:13,color:T.text},
+  btnSm:{background:T.surface2,border:`1px solid ${T.border}`,borderRadius:6,padding:"4px 11px",cursor:"pointer",fontSize:12,color:T.textSoft},
+  prim:c=>({background:c||T.gold,border:"none",borderRadius:8,padding:"7px 16px",cursor:"pointer",fontSize:13,color:"#1a1620",fontWeight:600}),
+  danger:{background:"none",border:`1px solid ${T.red}66`,borderRadius:6,padding:"4px 11px",cursor:"pointer",fontSize:12,color:T.red},
+  card:{background:T.surface,border:`1px solid ${T.borderSoft}`,borderRadius:12,padding:"1rem 1.2rem",marginBottom:10},
+  row:{display:"flex",alignItems:"center",gap:8},
+  label:{fontSize:12,color:T.textSoft,marginBottom:5,display:"block"},
+  input:{width:"100%",borderRadius:8,border:`1px solid ${T.border}`,padding:"9px 11px",fontSize:13,color:T.text,background:T.panel,boxSizing:"border-box"},
+  ta:{width:"100%",borderRadius:8,border:`1px solid ${T.border}`,padding:"9px 11px",fontSize:13,fontFamily:"ui-monospace,monospace",color:T.text,background:T.panel,resize:"vertical",boxSizing:"border-box",lineHeight:1.6},
+  sec:{fontFamily:serif,fontSize:12,fontWeight:600,color:T.gold,textTransform:"uppercase",letterSpacing:1.5},
+  back:{background:"none",border:`1px solid ${T.border}`,borderRadius:8,padding:"6px 13px",cursor:"pointer",fontSize:12,color:T.textSoft},
+  tab:a=>({padding:"8px 15px",cursor:"pointer",fontSize:13,fontWeight:a?600:400,fontFamily:a?serif:"inherit",color:a?T.gold:T.textSoft,background:"none",border:"none",borderBottom:a?`2px solid ${T.gold}`:"2px solid transparent"}),
+  step:{fontSize:13,lineHeight:1,padding:"1px 8px",borderRadius:5,border:`1px solid ${T.border}`,background:T.surface2,color:T.text,cursor:"pointer"},
+  empty:{color:T.textDim,fontSize:14,textAlign:"center",padding:"2rem 0"},
+  chip:{fontSize:11,padding:"2px 9px",borderRadius:6,border:`1px solid ${T.border}`,color:T.textSoft,background:T.surface2},
+};
+
+// ===== AUTH =====
+function Auth(){
+  const [mode,setMode]=useState("login");
+  const [email,setEmail]=useState(""),[pw,setPw]=useState(""),[msg,setMsg]=useState(""),[busy,setBusy]=useState(false);
+  async function go(){
+    setBusy(true);setMsg("");
+    try{
+      if(mode==="login"){const{error}=await sb.auth.signInWithPassword({email:email.trim(),password:pw});if(error)throw error;}
+      else{const{error}=await sb.auth.signUp({email:email.trim(),password:pw});if(error)throw error;setMsg("Conta criada! Se pedir confirmação de e-mail, confirme. Senão, já pode entrar.");}
+    }catch(e){setMsg(e.message||"Erro ao entrar.");}
+    setBusy(false);
+  }
+  return <div style={st.wrap}><div style={{...st.panel,maxWidth:400,textAlign:"center"}}>
+    <div style={{display:"flex",gap:6,justifyContent:"center",marginBottom:16}}>{["W","U","B","R","G"].map(c=><Pip key={c} c={c} size={24}/>)}</div>
+    <h1 style={{...st.title,fontSize:24,color:T.gold,margin:"0 0 4px"}}>Sideboard Grimoire</h1>
+    <p style={{fontSize:13,color:T.textSoft,marginBottom:22}}>{mode==="login"?"Entre na sua conta":"Crie sua conta"}</p>
+    <input style={{...st.input,marginBottom:10,textAlign:"left"}} placeholder="E-mail" value={email} onChange={e=>setEmail(e.target.value)}/>
+    <input style={{...st.input,marginBottom:14,textAlign:"left"}} type="password" placeholder="Senha (mín. 6)" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>e.key==="Enter"&&go()}/>
+    <button style={{...st.prim(),width:"100%",padding:"10px"}} disabled={busy} onClick={go}>{busy?"...":mode==="login"?"Entrar":"Criar conta"}</button>
+    {msg&&<div style={{fontSize:12,color:T.textSoft,marginTop:12}}>{msg}</div>}
+    <div style={{marginTop:16,fontSize:13,color:T.textSoft}}>
+      {mode==="login"?<>Não tem conta? <a style={{color:T.gold,cursor:"pointer"}} onClick={()=>{setMode("signup");setMsg("");}}>Criar</a></>
+      :<>Já tem conta? <a style={{color:T.gold,cursor:"pointer"}} onClick={()=>{setMode("login");setMsg("");}}>Entrar</a></>}
+    </div>
+  </div></div>;
+}
+
+// ===== MATRIX HELPERS =====
+function compileMatrix(deck,opponents,plans){
+  const outOrder=(deck.main||[]).map(c=>c.card),inOrder=(deck.side||[]).map(c=>c.card);
+  const outNames=[],inNames=[],cellOut={},cellIn={};
+  opponents.forEach(op=>{const pl=plans[`${deck.id}|${op.id}`]||{};(pl.out||[]).forEach(c=>{cellOut[`${c.card}|${op.id}`]=c;if(!outNames.includes(c.card))outNames.push(c.card);});(pl.in||[]).forEach(c=>{cellIn[`${c.card}|${op.id}`]=c;if(!inNames.includes(c.card))inNames.push(c.card);});});
+  const ord=(names,order)=>names.slice().sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return(ia<0?9999:ia)-(ib<0?9999:ib)||a.localeCompare(b);});
+  return{outNames:ord(outNames,outOrder),inNames:ord(inNames,inOrder),cellOut,cellIn};
+}
+const cellText=c=>!c?"":(c.p===c.d?`${c.p}`:(c.p&&c.d?`${c.p}ᴾ${c.d}ᴰ`:c.p?`${c.p}ᴾ`:`${c.d}ᴰ`));
+function exportMatrix(deck,opponents,plans){
+  const mtx=compileMatrix(deck,opponents,plans);
+  const esc=t=>String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const cell=c=>!c?"":(c.p===c.d?`${c.p}`:(c.p&&c.d?`${c.p}P / ${c.d}D`:c.p?`${c.p}P`:`${c.d}D`));
+  const cls=c=>!c?"":(c.p>0&&c.d>0&&c.p!==c.d?"diff":(c.p>0?"pl":"dr"));
+  const cols=opponents.map(o=>`<th>${esc(o.name)}</th>`).join("");
+  const empt=opponents.map(()=>"<td></td>").join("");
+  const rows=(names,m)=>names.map(n=>`<tr><td class="nm">${esc(n)}</td>${opponents.map(o=>{const c=m[`${n}|${o.id}`];return `<td class="${cls(c)}">${cell(c)}</td>`;}).join("")}</tr>`).join("");
+  const css=`@page{size:landscape;margin:9mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{font-family:Arial,sans-serif;color:#1a1a1a;margin:0;background:#fff;font-size:12px}.toolbar{position:sticky;top:0;background:#c9a86a;color:#1a1620;padding:12px 20px;display:flex;align-items:center;justify-content:space-between}.toolbar button{background:#1a1620;color:#f0e6d2;border:none;border-radius:8px;padding:9px 18px;font-weight:700;cursor:pointer}.wrap{max-width:1150px;margin:0 auto;padding:22px}h1{font-size:19px;margin:0 0 2px}.sub{font-size:11px;color:#666;margin:0 0 14px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cfcfcf;padding:3px 5px;font-size:10px;text-align:center}th{background:#2b2733;color:#fff}th:first-child,td.nm{text-align:left;font-weight:bold;white-space:nowrap}tr.sec td{font-weight:bold;text-align:left}tr.sec.out td{background:#f6dede;color:#7a1f1f}tr.sec.in td{background:#ddf0e2;color:#1f6a3a}td.pl{background:#f6edd6;color:#7a5e1f;font-weight:bold}td.dr{background:#dde8f5;color:#2a4d78;font-weight:bold}td.diff{background:#efe6d0;color:#6a4a12;font-weight:bold}@media print{.toolbar{display:none}.wrap{max-width:none;margin:0;padding:0}}`;
+  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(deck.name)} — Matriz</title><style>${css}</style></head><body><div class="toolbar"><span style="font-weight:700">${esc(deck.name)} — Matriz de Sideboard</span><button onclick="window.print()">⬇ Imprimir / Salvar em PDF</button></div><div class="wrap"><h1>${esc(deck.name)} — Matriz de Sideboard</h1><p class="sub">P = você na play · D = você na draw · número único = igual</p><table><thead><tr><th>${esc(deck.name)}</th>${cols}</tr></thead><tbody><tr class="sec out"><td>SAEM (OUT)</td>${empt}</tr>${rows(mtx.outNames,mtx.cellOut)}<tr class="sec in"><td>ENTRAM (IN)</td>${empt}</tr>${rows(mtx.inNames,mtx.cellIn)}</tbody></table></div></body></html>`;
+  try{const blob=new Blob([html],{type:"text/html;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=`${deck.name} - matriz.html`;document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);}catch(e){alert("Não foi possível gerar o arquivo.");}
+}
+
+// ===== MAIN APP =====
+function Main({session}){
+  const uid=session.user.id;
+  const isAdmin=(session.user.email||"").toLowerCase()===ADMIN_EMAIL.toLowerCase();
+  const [decks,setDecks]=useState(null);
+  const [plans,setPlans]=useState({}); // key `${deckId}|${oppId}` -> {in,out,guide}
+  const [format,setFormat]=useState(null);
+  const [activeDeck,setActiveDeck]=useState(null);
+  const [activeOpp,setActiveOpp]=useState(null);
+  const [tab,setTab]=useState("main");
+  const [modal,setModal]=useState(null);
+  const [form,setForm]=useState({});
+  const [busy,setBusy]=useState("");
+  const [editZone,setEditZone]=useState(null),[zoneText,setZoneText]=useState("");
+  const [editCards,setEditCards]=useState(false),[pickIn,setPickIn]=useState({}),[pickOut,setPickOut]=useState({});
+  const [editGuide,setEditGuide]=useState(false),[guideText,setGuideText]=useState("");
+
+  async function loadDecks(){
+    const {data,error}=await sb.from("decks").select("*").order("created_at",{ascending:true});
+    if(error){setBusy("Erro ao carregar: "+error.message);return;}
+    setDecks(data.map(d=>({...d,colors:d.colors||[],main:d.main||[],side:d.side||[]})));
+  }
+  useEffect(()=>{loadDecks();},[]);
+
+  async function loadPlans(deckId){
+    const {data}=await sb.from("plans").select("*").eq("deck_id",deckId);
+    const map={};(data||[]).forEach(p=>{const d=p.data||{};map[`${deckId}|${p.opp_id}`]={in:convPlan(d.in),out:convPlan(d.out),guide:d.guide||""};});
+    setPlans(prev=>({...prev,...map}));
+  }
+
+  async function createDeck(name,colors,mainText,sideText,pub){
+    setBusy("Salvando...");
+    const {error}=await sb.from("decks").insert({owner:uid,is_public:!!pub,format,name,colors,main:parseList(mainText),side:parseList(sideText)});
+    if(error){alert(error.message);}else{await loadDecks();}
+    setBusy("");setModal(null);
+  }
+  async function delDeck(id){setBusy("...");await sb.from("decks").delete().eq("id",id);await loadDecks();setBusy("");setActiveDeck(null);setActiveOpp(null);}
+  async function togglePublic(d){await sb.from("decks").update({is_public:!d.is_public}).eq("id",d.id);await loadDecks();}
+  async function saveList(zone,text){await sb.from("decks").update({[zone]:parseList(text)}).eq("id",activeDeck);await loadDecks();setEditZone(null);}
+  async function savePlan(oppId,planData){
+    await sb.from("plans").upsert({owner:uid,deck_id:activeDeck,opp_id:oppId,data:planData,updated_at:new Date().toISOString()},{onConflict:"owner,deck_id,opp_id"});
+    setPlans(prev=>({...prev,[`${activeDeck}|${oppId}`]:planData}));
+  }
+  async function seedExamples(){
+    if(!confirm("Publicar os decks de exemplo neste formato como públicos?"))return;
+    setBusy("Publicando exemplos...");
+    const existing=new Set(decks.filter(d=>d.format===format).map(d=>d.name.toLowerCase()));
+    const rows=(EXAMPLES[format]||[]).filter(e=>!existing.has(e[0].toLowerCase())).map(e=>{const p=parseDeckFile(e[2]);return{owner:uid,is_public:true,format,name:e[0],colors:e[1],main:parseList(p.main),side:parseList(p.side)};});
+    if(rows.length){const {error}=await sb.from("decks").insert(rows);if(error)alert(error.message);}
+    await loadDecks();setBusy("");
+  }
+
+  function logout(){sb.auth.signOut();}
+
+  if(decks===null)return <div style={st.wrap}><div style={{...st.panel,textAlign:"center"}}><div style={{color:T.textSoft,paddingTop:40}}>Carregando…{busy&&<div style={{color:T.red,marginTop:10,fontSize:12}}>{busy}</div>}</div></div></div>;
+
+  const Header=()=>(
+    <div style={{...st.row,justifyContent:"space-between",marginBottom:16,flexWrap:"wrap",gap:8}}>
+      <div style={st.row}><Pip c="B" size={18}/><span style={{...st.title,fontSize:15,color:T.gold}}>Sideboard Grimoire</span></div>
+      <div style={st.row}>
+        {isAdmin&&<span style={{...st.chip,color:T.gold,borderColor:T.gold+"55"}}>ADMIN</span>}
+        <span style={{fontSize:12,color:T.textSoft}}>{session.user.email}</span>
+        <button style={st.back} onClick={logout}>Sair</button>
+      </div>
+    </div>
+  );
+
+  // HOME
+  if(!format){
+    const count=f=>decks.filter(d=>d.format===f).length;
+    return <div style={st.wrap}><div style={{...st.panel,textAlign:"center"}}>
+      <Header/>
+      <div style={{display:"flex",gap:6,justifyContent:"center",margin:"10px 0 14px"}}>{["W","U","B","R","G"].map(c=><Pip key={c} c={c} size={24}/>)}</div>
+      <h1 style={{...st.title,fontSize:26,color:T.gold,margin:"0 0 4px"}}>Escolha o formato</h1>
+      <p style={{fontSize:13,color:T.textSoft,marginBottom:26}}>Planos de sideboard & guias de matchup</p>
+      <div style={{display:"flex",gap:16,flexWrap:"wrap",justifyContent:"center"}}>
+        {Object.keys(FORMATS).map(f=>(
+          <button key={f} onClick={()=>{setFormat(f);setActiveDeck(null);setActiveOpp(null);}} style={{padding:"20px 30px",borderRadius:14,border:`1px solid ${FORMATS[f].accent}55`,background:`linear-gradient(160deg,${FORMATS[f].accent}22,${T.surface} 60%)`,color:T.text,cursor:"pointer",minWidth:130,display:"flex",flexDirection:"column",alignItems:"center",gap:7}}>
+            <span style={{fontSize:26,color:FORMATS[f].accent}}>{FORMATS[f].glyph}</span>
+            <span style={{...st.title,fontSize:17}}>{f}</span>
+            <span style={{fontSize:11,color:T.textDim}}>{count(f)} deck{count(f)!==1?"s":""}</span>
+          </button>
+        ))}
+      </div>
+    </div></div>;
+  }
+
+  const fmtDecks=decks.filter(d=>d.format===format);
+  const publicDecks=fmtDecks.filter(d=>d.is_public);
+  const myDecks=fmtDecks.filter(d=>d.owner===uid&&!d.is_public);
+
+  // DECK LIST
+  if(!activeDeck){
+    const openDeck=d=>{setActiveDeck(d.id);setTab("main");setActiveOpp(null);loadPlans(d.id);};
+    const DeckCard=d=>(
+      <div key={d.id} style={{...st.card,display:"flex",alignItems:"center",cursor:"pointer"}} onClick={()=>openDeck(d)}>
+        <div style={{flex:1}}>
+          <div style={{...st.row,gap:10}}><Pips colors={d.colors} size={16}/><span style={{...st.title,fontSize:15}}>{d.name}</span>{d.is_public&&<span style={st.chip}>público</span>}</div>
+          <div style={{fontSize:12,color:T.textSoft,marginTop:4}}>{(d.main||[]).reduce((a,c)=>a+c.qty,0)} main · {(d.side||[]).reduce((a,c)=>a+c.qty,0)} side</div>
+        </div>
+        {isAdmin&&<button style={st.btnSm} onClick={e=>{e.stopPropagation();togglePublic(d);}}>{d.is_public?"Despublicar":"Publicar"}</button>}
+        {d.owner===uid&&<button style={st.danger} onClick={e=>{e.stopPropagation();if(confirm("Excluir deck?"))delDeck(d.id);}}>Excluir</button>}
+        <span style={{marginLeft:10,color:T.textDim,fontSize:18}}>›</span>
+      </div>
+    );
+    return <div style={st.wrap}><div style={st.panel}>
+      <Header/>
+      <div style={{...st.row,marginBottom:18,flexWrap:"wrap"}}>
+        <button style={st.back} onClick={()=>setFormat(null)}>← Formatos</button>
+        <span style={{...st.title,fontSize:19,color:FORMATS[format].accent}}>{FORMATS[format].glyph} {format}</span>
+        <div style={{marginLeft:"auto",display:"flex",gap:8}}>
+          {isAdmin&&<button style={st.btnSm} onClick={seedExamples}>{busy||"Publicar exemplos"}</button>}
+          <button style={st.prim()} onClick={()=>{setForm({name:"",colors:[],mainText:"",sideText:"",pub:false});setModal("new");}}>+ Deck</button>
+        </div>
+      </div>
+
+      <div style={st.sec}>Decks públicos</div>
+      <div style={{margin:"10px 0 20px"}}>{publicDecks.length?publicDecks.map(DeckCard):<div style={st.empty}>Nenhum deck público ainda.{isAdmin&&' Use "Publicar exemplos".'}</div>}</div>
+      <div style={st.sec}>Meus decks</div>
+      <div style={{marginTop:10}}>{myDecks.length?myDecks.map(DeckCard):<div style={st.empty}>Você ainda não cadastrou decks próprios.</div>}</div>
+
+      {modal==="new"&&<Modal onClose={()=>setModal(null)}>
+        <div style={{...st.title,fontSize:17,color:T.gold,marginBottom:14}}>Novo deck — {format}</div>
+        <label style={{display:"block",marginBottom:16}}>
+          <span style={{...st.btn,display:"inline-flex",gap:8,cursor:"pointer",borderColor:T.gold,color:T.gold}}>⬆ Importar .txt</span>
+          <input type="file" accept=".txt,text/plain" style={{display:"none"}} onChange={e=>{const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const p=parseDeckFile(String(ev.target.result||""));setForm(x=>({...x,name:x.name&&x.name.trim()?x.name:nameFromFile(f.name),mainText:p.main,sideText:p.side,colors:(x.colors&&x.colors.length)?x.colors:guessColors(p.main)}));};r.readAsText(f);e.target.value="";}}/>
+        </label>
+        <label style={st.label}>Nome</label>
+        <input style={{...st.input,marginBottom:12}} value={form.name||""} onChange={e=>setForm(f=>({...f,name:e.target.value}))}/>
+        <label style={st.label}>Cores</label>
+        <div style={{display:"flex",gap:8,marginBottom:12}}>{MANA_ORDER.map(c=>{const on=(form.colors||[]).includes(c);return <button key={c} onClick={()=>setForm(f=>{const s=new Set(f.colors||[]);s.has(c)?s.delete(c):s.add(c);return{...f,colors:[...s]};})} style={{padding:0,border:on?`2px solid ${T.gold}`:"2px solid transparent",borderRadius:"50%",background:"none",cursor:"pointer",opacity:on?1:.4}}><Pip c={c} size={24}/></button>;})}</div>
+        <label style={st.label}>Main Deck</label>
+        <textarea style={{...st.ta,minHeight:100,marginBottom:12}} value={form.mainText||""} onChange={e=>setForm(f=>({...f,mainText:e.target.value}))}/>
+        <label style={st.label}>Sideboard</label>
+        <textarea style={{...st.ta,minHeight:70,marginBottom:14}} value={form.sideText||""} onChange={e=>setForm(f=>({...f,sideText:e.target.value}))}/>
+        {isAdmin&&<label style={{...st.row,fontSize:13,color:T.textSoft,marginBottom:14}}><input type="checkbox" checked={!!form.pub} onChange={e=>setForm(f=>({...f,pub:e.target.checked}))}/> Publicar para todos (deck do admin)</label>}
+        <div style={{...st.row,justifyContent:"flex-end"}}><button style={st.btn} onClick={()=>setModal(null)}>Cancelar</button><button style={st.prim()} disabled={busy} onClick={()=>form.name&&form.name.trim()&&createDeck(form.name.trim(),form.colors||[],form.mainText||"",form.sideText||"",form.pub)}>{busy||"Salvar"}</button></div>
+      </Modal>}
+    </div></div>;
+  }
+
+  const deck=fmtDecks.find(d=>d.id===activeDeck);
+  if(!deck){setActiveDeck(null);return null;}
+  const opponents=fmtDecks;
+  const owned=deck.owner===uid;
+  const mainTotal=(deck.main||[]).reduce((a,c)=>a+c.qty,0),sideTotal=(deck.side||[]).reduce((a,c)=>a+c.qty,0);
+
+  // MATCHUP DETAIL
+  if(activeOpp){
+    const opp=fmtDecks.find(d=>d.id===activeOpp);
+    if(!opp){setActiveOpp(null);return null;}
+    const key=`${deck.id}|${opp.id}`;
+    const plan=plans[key]||{in:[],out:[],guide:""};
+    const openEd=()=>{const im={},om={};(plan.in||[]).forEach(c=>im[c.card]={p:c.p||0,d:c.d||0});(plan.out||[]).forEach(c=>om[c.card]={p:c.p||0,d:c.d||0});setPickIn(im);setPickOut(om);setEditCards(true);};
+    const setPD=(setter,name,field,val,max)=>setter(p=>{const cur=p[name]||{p:0,d:0};const v=Math.max(0,Math.min(max,val));const nx={...cur,[field]:v};const n={...p};if(nx.p===0&&nx.d===0)delete n[name];else n[name]=nx;return n;});
+    const toArr=pick=>Object.entries(pick).map(([card,v])=>({card,p:v.p,d:v.d}));
+    const inP=Object.values(pickIn).reduce((a,v)=>a+v.p,0),inD=Object.values(pickIn).reduce((a,v)=>a+v.d,0),outP=Object.values(pickOut).reduce((a,v)=>a+v.p,0),outD=Object.values(pickOut).reduce((a,v)=>a+v.d,0);
+    const qtag={fontSize:11,fontWeight:700,padding:"1px 6px",borderRadius:5,border:"1px solid",minWidth:26,textAlign:"center"};
+    const Step=({pick,setter,name,field,max,color})=>{const v=(pick[name]||{p:0,d:0})[field];return <div style={{display:"flex",alignItems:"center",gap:3}}><span style={{fontSize:10,fontWeight:700,color,width:12}}>{field==="p"?"P":"D"}</span><button style={st.step} onClick={()=>setPD(setter,name,field,v-1,max)}>−</button><span style={{fontSize:12,fontWeight:600,minWidth:26,textAlign:"center",color:v>0?color:T.textDim}}>{v}/{max}</span><button style={st.step} onClick={()=>setPD(setter,name,field,v+1,max)}>+</button></div>;};
+
+    return <div style={st.wrap}><div style={st.panel}>
+      <Header/>
+      <div style={{...st.row,marginBottom:14}}><button style={st.back} onClick={()=>{setActiveOpp(null);setTab("matchups");setEditCards(false);setEditGuide(false);}}>← Matchups</button></div>
+      <div style={{...st.row,gap:10,marginBottom:16,flexWrap:"wrap"}}>
+        <Pips colors={deck.colors} size={16}/><span style={{...st.title,fontSize:16}}>{deck.name}</span>
+        <span style={{color:T.textDim,fontStyle:"italic",fontSize:13}}>vs</span>
+        <Pips colors={opp.colors} size={16}/><span style={{...st.title,fontSize:16}}>{opp.name}</span>
+        {opp.id===deck.id&&<span style={{...st.chip,color:T.gold,borderColor:T.gold+"55"}}>MIRROR</span>}
+      </div>
+
+      <div style={st.card}>
+        <div style={{...st.row,justifyContent:"space-between",marginBottom:12}}>
+          <div style={st.sec}>⚔ Plano de sideboard</div>
+          {!editCards?<button style={st.btnSm} onClick={openEd}>Editar</button>:<button style={st.btnSm} onClick={()=>setEditCards(false)}>Cancelar</button>}
+        </div>
+        {editCards?<>
+          <div style={{fontSize:12,fontWeight:600,color:inP===outP?T.green:"#d9a441",marginBottom:4}}>▶ Play: {inP} entram · {outP} saem {inP!==outP?"⚠":""}</div>
+          <div style={{fontSize:12,fontWeight:600,color:inD===outD?T.green:"#d9a441",marginBottom:10}}>⊟ Draw: {inD} entram · {outD} saem {inD!==outD?"⚠":""}</div>
+          <div style={{fontSize:12,fontWeight:600,color:T.green,marginBottom:8}}>Entram (do Sideboard)</div>
+          {(deck.side||[]).map((c,i)=><div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",borderBottom:`1px solid ${T.borderSoft}`,flexWrap:"wrap"}}><span style={{fontSize:12,flex:1,minWidth:120}}>{c.card}</span><Step pick={pickIn} setter={setPickIn} name={c.card} field="p" max={c.qty} color={T.gold}/><Step pick={pickIn} setter={setPickIn} name={c.card} field="d" max={c.qty} color={T.blue}/></div>)}
+          <div style={{fontSize:12,fontWeight:600,color:T.red,margin:"14px 0 8px"}}>Saem (do Main)</div>
+          {(deck.main||[]).map((c,i)=><div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"5px 0",borderBottom:`1px solid ${T.borderSoft}`,flexWrap:"wrap"}}><span style={{fontSize:12,flex:1,minWidth:120}}>{c.card}</span><Step pick={pickOut} setter={setPickOut} name={c.card} field="p" max={c.qty} color={T.gold}/><Step pick={pickOut} setter={setPickOut} name={c.card} field="d" max={c.qty} color={T.blue}/></div>)}
+          <div style={{...st.row,justifyContent:"flex-end",marginTop:14}}><button style={st.prim()} onClick={()=>{savePlan(opp.id,{in:toArr(pickIn),out:toArr(pickOut),guide:plan.guide||""});setEditCards(false);}}>Salvar plano</button></div>
+        </>:<>
+          {(plan.in.length===0&&plan.out.length===0)?<div style={{fontSize:13,color:T.textDim}}>Nenhuma troca definida. Clique em Editar.</div>:
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:16}}>
+            <div><div style={{fontSize:12,fontWeight:600,color:T.green,marginBottom:6}}>✦ Entram</div>{plan.in.map((c,i)=><div key={i} style={{...st.row,padding:"6px 8px",marginBottom:5,borderRadius:8,border:`1px solid ${T.borderSoft}`,background:T.surface2}}><span style={{fontSize:13,flex:1}}>{c.card}</span><span style={{...qtag,color:T.gold,borderColor:T.gold+"55",background:T.gold+"1a"}}>P{c.p}</span><span style={{...qtag,color:T.blue,borderColor:T.blue+"55",background:T.blue+"1a"}}>D{c.d}</span></div>)}</div>
+            <div><div style={{fontSize:12,fontWeight:600,color:T.red,marginBottom:6}}>✦ Saem</div>{plan.out.map((c,i)=><div key={i} style={{...st.row,padding:"6px 8px",marginBottom:5,borderRadius:8,border:`1px solid ${T.borderSoft}`,background:T.surface2}}><span style={{fontSize:13,flex:1}}>{c.card}</span><span style={{...qtag,color:T.gold,borderColor:T.gold+"55",background:T.gold+"1a"}}>P{c.p}</span><span style={{...qtag,color:T.blue,borderColor:T.blue+"55",background:T.blue+"1a"}}>D{c.d}</span></div>)}</div>
+          </div>}
+          {(plan.in.length>0||plan.out.length>0)&&<div style={{fontSize:11,color:T.textDim,marginTop:10}}><b style={{color:T.gold}}>P</b> = você começa · <b style={{color:T.blue}}>D</b> = oponente começa</div>}
+        </>}
+      </div>
+
+      <div style={st.card}>
+        <div style={{...st.row,justifyContent:"space-between",marginBottom:12}}>
+          <div style={st.sec}>✦ Guia de jogo</div>
+          <button style={st.btnSm} onClick={()=>{setEditGuide(!editGuide);setGuideText(plan.guide||"");}}>{editGuide?"Cancelar":"Editar"}</button>
+        </div>
+        {editGuide?<>
+          <textarea style={{...st.ta,fontFamily:"inherit",minHeight:170}} value={guideText} onChange={e=>setGuideText(e.target.value)} placeholder={"Keepability, planos de jogo, o que vigiar..."}/>
+          <div style={{...st.row,justifyContent:"flex-end",marginTop:10}}><button style={st.prim()} onClick={()=>{savePlan(opp.id,{in:plan.in,out:plan.out,guide:guideText});setEditGuide(false);}}>Salvar</button></div>
+        </>:(plan.guide&&plan.guide.trim()?<div style={{fontSize:14,lineHeight:1.8,whiteSpace:"pre-wrap"}}>{plan.guide}</div>:<div style={{fontSize:13,color:T.textDim}}>Nenhum guia. Clique em Editar.</div>)}
+      </div>
+    </div></div>;
+  }
+
+  // DECK DETAIL
+  const th={position:"sticky",top:0,background:T.surface2,padding:"6px",fontSize:11,fontWeight:600,color:T.text,borderBottom:`1px solid ${T.border}`,whiteSpace:"nowrap",textAlign:"center"};
+  const thN={...th,left:0,zIndex:2,textAlign:"left",minWidth:150};
+  const tdN={padding:"4px 6px",fontSize:12,position:"sticky",left:0,background:T.panel,borderBottom:`1px solid ${T.borderSoft}`,whiteSpace:"nowrap"};
+  const cst=c=>({padding:"4px 6px",fontSize:12,textAlign:"center",borderBottom:`1px solid ${T.borderSoft}`,borderLeft:`1px solid ${T.borderSoft}`,background:c?(c.p>0?T.gold+"26":T.blue+"26"):"transparent",color:c?(c.p>0?T.gold:T.blue):T.textDim,fontWeight:c?600:400});
+  const mtx=tab==="matrix"?compileMatrix(deck,opponents,plans):null;
+
+  return <div style={st.wrap}><div style={st.panel}>
+    <Header/>
+    <div style={{...st.row,marginBottom:12,flexWrap:"wrap"}}>
+      <button style={st.back} onClick={()=>{setActiveDeck(null);setActiveOpp(null);}}>← {format}</button>
+      <Pips colors={deck.colors} size={18}/><span style={{...st.title,fontSize:18}}>{deck.name}</span>
+      {deck.is_public&&<span style={st.chip}>público</span>}
+    </div>
+    <div style={{display:"flex",borderBottom:`1px solid ${T.border}`,marginBottom:16,flexWrap:"wrap"}}>
+      {[["main",`Main (${mainTotal})`],["side",`Side (${sideTotal})`],["matchups","Matchups"],["matrix","Matriz"]].map(it=><button key={it[0]} style={st.tab(tab===it[0])} onClick={()=>{setTab(it[0]);setEditZone(null);}}>{it[1]}</button>)}
+    </div>
+
+    {(tab==="main"||tab==="side")&&(()=>{
+      const zone=tab,cards=deck[zone]||[],ed=editZone===zone;const total=cards.reduce((a,c)=>a+c.qty,0),limit=zone==="main"?60:15;
+      return <div style={st.card}>
+        <div style={{...st.row,justifyContent:"space-between",marginBottom:12}}>
+          <span style={{fontSize:13,fontWeight:600,fontFamily:serif,color:total>limit?T.red:total===limit?T.green:T.textSoft}}>{total} / {limit} cartas</span>
+          {owned&&(ed?<div style={st.row}><button style={st.btnSm} onClick={()=>setEditZone(null)}>Cancelar</button><button style={st.prim()} onClick={()=>saveList(zone,zoneText)}>Salvar</button></div>:<button style={st.btnSm} onClick={()=>{setEditZone(zone);setZoneText(serial(cards));}}>Editar lista</button>)}
+          {!owned&&<span style={{fontSize:11,color:T.textDim}}>somente leitura</span>}
+        </div>
+        {ed?<textarea style={{...st.ta,minHeight:300}} value={zoneText} onChange={e=>setZoneText(e.target.value)} autoFocus/>:
+        (cards.length?cards.map((c,i)=><div key={i} style={{...st.row,padding:"5px 4px",borderBottom:`1px solid ${T.borderSoft}`}}><span style={{fontSize:13,fontWeight:600,minWidth:22,color:T.gold,fontFamily:serif}}>{c.qty}</span><span style={{fontSize:13}}>{c.card}</span></div>):<div style={st.empty}>Vazio.</div>)}
+      </div>;
+    })()}
+
+    {tab==="matchups"&&<>{opponents.map(opp=>{const pl=plans[`${deck.id}|${opp.id}`];const hi=pl&&pl.in&&pl.in.length,ho=pl&&pl.out&&pl.out.length,hg=pl&&pl.guide&&pl.guide.trim();return <div key={opp.id} style={{...st.card,cursor:"pointer",display:"flex",alignItems:"center"}} onClick={()=>{setActiveOpp(opp.id);setEditCards(false);setEditGuide(false);}}><div style={{flex:1}}><div style={{...st.row,gap:9}}><span style={{color:T.textDim,fontSize:12,fontStyle:"italic"}}>vs</span><Pips colors={opp.colors} size={15}/><span style={{...st.title,fontSize:15}}>{opp.name}</span>{opp.id===deck.id&&<span style={{...st.chip,color:T.gold,borderColor:T.gold+"55"}}>MIRROR</span>}</div><div style={{...st.row,marginTop:7,gap:6}}>{hi?<span style={{...st.chip,color:T.green,borderColor:T.green+"55",background:T.greenBg}}>IN</span>:null}{ho?<span style={{...st.chip,color:T.red,borderColor:T.red+"55",background:T.redBg}}>OUT</span>:null}{hg?<span style={st.chip}>Guia</span>:null}{!hi&&!ho&&!hg?<span style={{fontSize:12,color:T.textDim}}>Sem plano</span>:null}</div></div><span style={{color:T.textDim,fontSize:18}}>›</span></div>;})}</>}
+
+    {tab==="matrix"&&<>
+      <div style={{...st.row,justifyContent:"space-between",marginBottom:12,flexWrap:"wrap",gap:10}}>
+        <span style={{fontSize:12,color:T.textDim}}><span style={{color:T.gold}}>ᴾ</span> play · <span style={{color:T.blue}}>ᴰ</span> draw · nº único = igual</span>
+        <button style={st.prim()} onClick={()=>exportMatrix(deck,opponents,plans)}>⬇ Exportar (PDF)</button>
+      </div>
+      {(mtx.outNames.length===0&&mtx.inNames.length===0)?<div style={st.empty}>Nenhum plano cadastrado ainda.</div>:
+      <div style={{overflowX:"auto",border:`1px solid ${T.border}`,borderRadius:10}}><table style={{borderCollapse:"collapse",width:"100%"}}>
+        <thead><tr><th style={thN}>{deck.name}</th>{opponents.map(o=><th key={o.id} style={th}>{o.name}</th>)}</tr></thead>
+        <tbody>
+          <tr><td style={{...tdN,background:T.red+"22",color:T.red,fontWeight:700,fontFamily:serif}}>SAEM (OUT)</td>{opponents.map(o=><td key={o.id} style={{background:T.red+"22",borderBottom:`1px solid ${T.borderSoft}`,borderLeft:`1px solid ${T.borderSoft}`}}/>)}</tr>
+          {mtx.outNames.map(n=><tr key={"o"+n}><td style={tdN}>{n}</td>{opponents.map(o=>{const c=mtx.cellOut[`${n}|${o.id}`];return <td key={o.id} style={cst(c)}>{cellText(c)}</td>;})}</tr>)}
+          <tr><td style={{...tdN,background:T.green+"22",color:T.green,fontWeight:700,fontFamily:serif}}>ENTRAM (IN)</td>{opponents.map(o=><td key={o.id} style={{background:T.green+"22",borderBottom:`1px solid ${T.borderSoft}`,borderLeft:`1px solid ${T.borderSoft}`}}/>)}</tr>
+          {mtx.inNames.map(n=><tr key={"i"+n}><td style={tdN}>{n}</td>{opponents.map(o=>{const c=mtx.cellIn[`${n}|${o.id}`];return <td key={o.id} style={cst(c)}>{cellText(c)}</td>;})}</tr>)}
+        </tbody>
+      </table></div>}
+    </>}
+  </div></div>;
+}
+
+function Modal({children,onClose}){return <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.6)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:999,padding:16}} onClick={e=>e.target===e.currentTarget&&onClose()}><div style={{background:"#1c1a22",borderRadius:14,padding:"1.5rem",width:"100%",maxWidth:480,maxHeight:"85vh",overflowY:"auto",border:`1px solid ${T.border}`,color:T.text}}>{children}</div></div>;}
+
+function Root(){
+  const [session,setSession]=useState(undefined);
+  useEffect(()=>{
+    sb.auth.getSession().then(({data})=>setSession(data.session));
+    const {data:sub}=sb.auth.onAuthStateChange((_e,s)=>setSession(s));
+    return ()=>sub.subscription.unsubscribe();
+  },[]);
+  if(session===undefined)return <div style={st.wrap}><div style={{...st.panel,textAlign:"center",color:T.textSoft,paddingTop:60}}>Carregando…</div></div>;
+  if(!session)return <Auth/>;
+  return <Main session={session}/>;
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<Root/>);
+} catch (err) {
+  var f=document.getElementById("fatal");
+  if(f){f.style.display="block";f.textContent="Erro ao iniciar o app:\n\n"+(err&&err.message?err.message:err)+"\n\n"+(err&&err.stack?err.stack:"");}
+}
+</script>
+</body>
+</html>
